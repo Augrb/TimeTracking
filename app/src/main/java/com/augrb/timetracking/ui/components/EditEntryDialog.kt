@@ -156,9 +156,14 @@ fun EditEntryDialog(
                     ) {
                         OutlinedTextField(
                             value = pauseStartInput,
-                            onValueChange = {
-                                pauseStartInput = it
+                            onValueChange = { newInput ->
+                                pauseStartInput = newInput
                                 errorMessage = null
+                                val parsedPauseStart = DateTimeUtils.parseTime(newInput)
+                                if (parsedPauseStart != null) {
+                                    val autoPauseEnd = parsedPauseStart.plusMinutes(30)
+                                    pauseEndInput = DateTimeUtils.formatLocalTime(autoPauseEnd)
+                                }
                             },
                             label = { Text("Pausenbeginn") },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -381,7 +386,11 @@ fun EditEntryDialog(
                     when (field) {
                         TimeField.START_TIME -> startTimeInput = formattedTime
                         TimeField.END_TIME -> endTimeInput = formattedTime
-                        TimeField.PAUSE_START -> pauseStartInput = formattedTime
+                        TimeField.PAUSE_START -> {
+                            pauseStartInput = formattedTime
+                            val autoPauseEnd = newTime.plusMinutes(30)
+                            pauseEndInput = DateTimeUtils.formatLocalTime(autoPauseEnd)
+                        }
                         TimeField.PAUSE_END -> pauseEndInput = formattedTime
                     }
                     errorMessage = null

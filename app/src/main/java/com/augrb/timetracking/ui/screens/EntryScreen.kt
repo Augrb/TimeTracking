@@ -27,10 +27,10 @@ fun EntryScreen(
 ) {
     var selectedDate by remember { mutableStateOf(LocalDate.now()) }
     var isSickDay by remember { mutableStateOf(false) }
-    var startTimeInput by remember { mutableStateOf("08:00") }
-    var endTimeInput by remember { mutableStateOf("16:30") }
-    var pauseStartInput by remember { mutableStateOf("11:30") }
-    var pauseEndInput by remember { mutableStateOf("12:00") }
+    var startTimeInput by remember(viewModel.defaultStartTime) { mutableStateOf(viewModel.defaultStartTime) }
+    var endTimeInput by remember(viewModel.defaultEndTime) { mutableStateOf(viewModel.defaultEndTime) }
+    var pauseStartInput by remember(viewModel.defaultPauseStart) { mutableStateOf(viewModel.defaultPauseStart) }
+    var pauseEndInput by remember(viewModel.defaultPauseEnd) { mutableStateOf(viewModel.defaultPauseEnd) }
     var noteInput by remember { mutableStateOf("") }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var overlappingEntryForWarning by remember { mutableStateOf<TimeEntry?>(null) }
@@ -157,9 +157,14 @@ fun EntryScreen(
             ) {
                 OutlinedTextField(
                     value = pauseStartInput,
-                    onValueChange = {
-                        pauseStartInput = it
+                    onValueChange = { newInput ->
+                        pauseStartInput = newInput
                         errorMessage = null
+                        val parsedPauseStart = DateTimeUtils.parseTime(newInput)
+                        if (parsedPauseStart != null) {
+                            val autoPauseEnd = parsedPauseStart.plusMinutes(30)
+                            pauseEndInput = DateTimeUtils.formatLocalTime(autoPauseEnd)
+                        }
                     },
                     label = { Text("Pausenbeginn (HH:mm)") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -333,7 +338,7 @@ fun EntryScreen(
     activeTimePickerField?.let { field ->
         val currentTime = when (field) {
             TimeField.START_TIME -> DateTimeUtils.parseTime(startTimeInput) ?: LocalTime.of(8, 0)
-            TimeField.END_TIME -> DateTimeUtils.parseTime(endTimeInput) ?: LocalTime.of(16, 30)
+            TimeField.END_TIME -> DateTimeUtils.parseTime(endTimeInput) ?: LocalTime.of(16, 0)
             TimeField.PAUSE_START -> DateTimeUtils.parseTime(pauseStartInput) ?: LocalTime.of(11, 30)
             TimeField.PAUSE_END -> DateTimeUtils.parseTime(pauseEndInput) ?: LocalTime.of(12, 0)
         }
@@ -353,7 +358,11 @@ fun EntryScreen(
                     when (field) {
                         TimeField.START_TIME -> startTimeInput = formattedTime
                         TimeField.END_TIME -> endTimeInput = formattedTime
-                        TimeField.PAUSE_START -> pauseStartInput = formattedTime
+                        TimeField.PAUSE_START -> {
+                            pauseStartInput = formattedTime
+                            val autoPauseEnd = newTime.plusMinutes(30)
+                            pauseEndInput = DateTimeUtils.formatLocalTime(autoPauseEnd)
+                        }
                         TimeField.PAUSE_END -> pauseEndInput = formattedTime
                     }
                     errorMessage = null

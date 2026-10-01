@@ -17,6 +17,7 @@ import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.temporal.TemporalAdjusters
+import androidx.core.content.edit
 
 enum class AppThemeMode {
     SYSTEM, LIGHT, DARK
@@ -37,7 +38,36 @@ class TimeTrackerViewModel(
 
     fun selectThemeMode(mode: AppThemeMode) {
         themeMode = mode
-        prefs.edit().putString("theme_mode", mode.name).apply()
+        prefs.edit { putString("theme_mode", mode.name) }
+    }
+
+    // Standard-Zeiten Einstellungen
+    var defaultStartTime by mutableStateOf(prefs.getString("default_start_time", "08:00") ?: "08:00")
+        private set
+    var defaultEndTime by mutableStateOf(prefs.getString("default_end_time", "16:00") ?: "16:00")
+        private set
+    var defaultPauseStart by mutableStateOf(prefs.getString("default_pause_start", "11:30") ?: "11:30")
+        private set
+    var defaultPauseEnd by mutableStateOf(prefs.getString("default_pause_end", "12:00") ?: "12:00")
+        private set
+
+    fun updateDefaultTimes(
+        startTime: String,
+        endTime: String,
+        pauseStart: String,
+        pauseEnd: String
+    ) {
+        defaultStartTime = startTime
+        defaultEndTime = endTime
+        defaultPauseStart = pauseStart
+        defaultPauseEnd = pauseEnd
+
+        prefs.edit {
+            putString("default_start_time", startTime)
+                .putString("default_end_time", endTime)
+                .putString("default_pause_start", pauseStart)
+                .putString("default_pause_end", pauseEnd)
+        }
     }
     // Grenzen der aktuellen Woche (Montag bis Sonntag)
     private val startOfWeek: LocalDate

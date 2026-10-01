@@ -5,6 +5,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Settings
@@ -14,12 +15,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.augrb.timetracking.ui.viewmodel.AppThemeMode
 import com.augrb.timetracking.ui.viewmodel.TimeTrackerViewModel
 import com.augrb.timetracking.util.CsvManager
+import com.augrb.timetracking.util.DateTimeUtils
 import java.time.LocalDate
+import java.time.LocalTime
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsDialog(
     viewModel: TimeTrackerViewModel,
@@ -28,6 +33,13 @@ fun SettingsDialog(
     val context = LocalContext.current
     val uiState by viewModel.uiState.collectAsState()
     var exportStatusMessage by remember { mutableStateOf<String?>(null) }
+
+    // Standard-Zeiten lokale States
+    var defaultStartInput by remember { mutableStateOf(viewModel.defaultStartTime) }
+    var defaultEndInput by remember { mutableStateOf(viewModel.defaultEndTime) }
+    var defaultPauseStartInput by remember { mutableStateOf(viewModel.defaultPauseStart) }
+    var defaultPauseEndInput by remember { mutableStateOf(viewModel.defaultPauseEnd) }
+    var activeDefaultPickerField by remember { mutableStateOf<TimeField?>(null) }
 
     val exportLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("text/csv")
@@ -97,7 +109,104 @@ fun SettingsDialog(
 
                 HorizontalDivider()
 
-                // Sektion 2: Daten-Export (CSV)
+                // Sektion 2: Standard-Zeiten Vorauswahl
+                Text(
+                    text = "Standard-Zeiten Vorauswahl",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+
+                Text(
+                    text = "Legen Sie fest, welche Zeiten beim Erfassen eines neuen Tages automatisch vorausgewählt werden.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedTextField(
+                        value = defaultStartInput,
+                        onValueChange = {
+                            defaultStartInput = it
+                            if (DateTimeUtils.parseTime(it) != null) {
+                                viewModel.updateDefaultTimes(it, defaultEndInput, defaultPauseStartInput, defaultPauseEndInput)
+                            }
+                        },
+                        label = { Text("Arbeitsstart") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        trailingIcon = {
+                            TextButton(onClick = { activeDefaultPickerField = TimeField.START_TIME }) {
+                                Text("🕒")
+                            }
+                        },
+                        modifier = Modifier.weight(1f)
+                    )
+
+                    OutlinedTextField(
+                        value = defaultEndInput,
+                        onValueChange = {
+                            defaultEndInput = it
+                            if (DateTimeUtils.parseTime(it) != null) {
+                                viewModel.updateDefaultTimes(defaultStartInput, it, defaultPauseStartInput, defaultPauseEndInput)
+                            }
+                        },
+                        label = { Text("Arbeitsende") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        trailingIcon = {
+                            TextButton(onClick = { activeDefaultPickerField = TimeField.END_TIME }) {
+                                Text("🕒")
+                            }
+                        },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedTextField(
+                        value = defaultPauseStartInput,
+                        onValueChange = {
+                            defaultPauseStartInput = it
+                            if (DateTimeUtils.parseTime(it) != null) {
+                                viewModel.updateDefaultTimes(defaultStartInput, defaultEndInput, it, defaultPauseEndInput)
+                            }
+                        },
+                        label = { Text("Pausenbeginn") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        trailingIcon = {
+                            TextButton(onClick = { activeDefaultPickerField = TimeField.PAUSE_START }) {
+                                Text("🕒")
+                            }
+                        },
+                        modifier = Modifier.weight(1f)
+                    )
+
+                    OutlinedTextField(
+                        value = defaultPauseEndInput,
+                        onValueChange = {
+                            defaultPauseEndInput = it
+                            if (DateTimeUtils.parseTime(it) != null) {
+                                viewModel.updateDefaultTimes(defaultStartInput, defaultEndInput, defaultPauseStartInput, it)
+                            }
+                        },
+                        label = { Text("Pausenende") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        trailingIcon = {
+                            TextButton(onClick = { activeDefaultPickerField = TimeField.PAUSE_END }) {
+                                Text("🕒")
+                            }
+                        },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
+                HorizontalDivider()
+
+                // Sektion 3: Daten-Export (CSV)
                 Text(
                     text = "Daten-Export",
                     style = MaterialTheme.typography.titleMedium,
@@ -136,4 +245,53 @@ fun SettingsDialog(
             }
         }
     )
+
+    // TimePicker Dialog für Standard-Zeiten
+    activeDefaultPickerField?.let { field ->
+        val currentTime = when (field) {
+            TimeField.START_TIME -> DateTimeUtils.parseTime(defaultStartInput) ?: LocalTime.of(8, 0)
+            TimeField.END_TIME -> DateTimeUtils.parseTime(defaultEndInput) ?: LocalTime.of(16, 0)
+            TimeField.PAUSE_START -> DateTimeUtils.parseTime(defaultPauseStartInput) ?: LocalTime.of(11, 30)
+            TimeField.PAUSE_END -> DateTimeUtils.parseTime(defaultPauseEndInput) ?: LocalTime.of(12, 0)
+        }
+
+        val timePickerState = rememberTimePickerState(
+            initialHour = currentTime.hour,
+            initialMinute = currentTime.minute,
+            is24Hour = true
+        )
+
+        AlertDialog(
+            onDismissRequest = { activeDefaultPickerField = null },
+            confirmButton = {
+                TextButton(onClick = {
+                    val newTime = LocalTime.of(timePickerState.hour, timePickerState.minute)
+                    val formattedTime = DateTimeUtils.formatLocalTime(newTime)
+                    when (field) {
+                        TimeField.START_TIME -> defaultStartInput = formattedTime
+                        TimeField.END_TIME -> defaultEndInput = formattedTime
+                        TimeField.PAUSE_START -> defaultPauseStartInput = formattedTime
+                        TimeField.PAUSE_END -> defaultPauseEndInput = formattedTime
+                    }
+                    viewModel.updateDefaultTimes(
+                        defaultStartInput,
+                        defaultEndInput,
+                        defaultPauseStartInput,
+                        defaultPauseEndInput
+                    )
+                    activeDefaultPickerField = null
+                }) {
+                    Text("OK")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { activeDefaultPickerField = null }) {
+                    Text("Abbrechen")
+                }
+            },
+            text = {
+                TimePicker(state = timePickerState)
+            }
+        )
+    }
 }

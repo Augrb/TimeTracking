@@ -3,6 +3,7 @@ package com.augrb.timetracking.ui.components
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.augrb.timetracking.data.local.TimeEntry
@@ -21,9 +22,14 @@ fun TimeEntryItem(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(16.dp),
-            horizontalArrangement = Arrangement.SpaceBetween
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.Top
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            // Linke Spalte (Datum, Zeiten, Notiz)
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
                 // Datum
                 Text(
                     text = entry.date.format(DateTimeUtils.DATE_FORMATTER_GERMAN),
@@ -53,17 +59,20 @@ fun TimeEntryItem(
                     }
                 }
 
-                // Notiz (falls vorhanden)
+                // Notiz (falls vorhanden) - bricht sauber in mehrere Zeilen um
                 if (!entry.note.isNullOrBlank()) {
+                    Spacer(modifier = Modifier.height(2.dp))
                     Text(
-                        text = entry.note,
+                        text = "Notiz: ${entry.note}",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.outline
                     )
                 }
             }
 
-            // Berechnete Netto-Arbeitszeit
+            Spacer(modifier = Modifier.width(12.dp))
+
+            // Rechte Spalte (Gesamtarbeitszeit - bleibt immer in einer Zeile)
             if (entry.isSickDay) {
                 SuggestionChip(
                     onClick = { },
@@ -73,7 +82,8 @@ fun TimeEntryItem(
                 Text(
                     text = DateTimeUtils.formatMinutes(entry.workMinutes),
                     style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.primary
+                    color = MaterialTheme.colorScheme.primary,
+                    maxLines = 1
                 )
             }
         }
