@@ -1,0 +1,49 @@
+package com.augrb.timetracking.util
+
+import android.content.Context
+import android.net.Uri
+import com.augrb.timetracking.data.local.TimeEntry
+import java.util.Locale
+
+object CsvManager {
+
+    /**
+     * Erzeugt eine CSV-Zeichenkette aus einer Liste von TimeEntry-Objekten.
+     */
+    fun generateCsvData(entries: List<TimeEntry>): String {
+        val sb = StringBuilder()
+        sb.append("Datum;Startzeit;Endzeit;Pausenbeginn;Pausenende;Pausenminuten;Arbeitsminuten;Arbeitszeit (HH:mm);Krankheitstag;Notiz\n")
+
+        val dateFormatter = DateTimeUtils.DATE_FORMATTER_GERMAN
+        entries.sortedByDescending { it.date }.forEach { entry ->
+            val dateStr = entry.date.format(dateFormatter)
+            val noteFormatted = entry.note?.replace(";", ",")?.replace("\n", " ") ?: ""
+
+            if (entry.isSickDay) {
+                sb.append("$dateStr;-;-;-;-;0;0;00:00;Ja;$noteFormatted\n")
+            } else {
+                val hours = entry.workMinutes / 60
+                val mins = entry.workMinutes % 60
+                val formattedDuration = String.format(Locale.getDefault(), "%02d:%02d", hours, mins)
+                sb.append("$dateStr;${entry.startTime};${entry.endTime};${entry.pauseStart};${entry.pauseEnd};${entry.pauseMinutes};${entry.workMinutes};$formattedDuration;Nein;$noteFormatted\n")
+            }
+        }
+        return sb.toString()
+    }
+
+    /**
+     * Schreibt den CSV-Inhalt in eine URI (Storage Access Framework).
+     */
+    fun exportCsvToUri(context: Context, uri: Uri, csvContent: String): Boolean {
+        return try {
+            context.contentResolver.openOutputStream(uri)?.use { outputStream ->
+                // UTF-8 BOM schreiben für korrekte Umlautdarstellung in Microsoft Excel
+                outputStream.write(byteArrayOf(0xEF.toByte(), 0xBB.toByte(), 0xBF.toByte()))
+                outputStream.write(csvContent.toByteArray(Charsets.UTF_8))
+            }
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+}
