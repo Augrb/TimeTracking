@@ -189,7 +189,7 @@ private fun MonthSection(
                 ) {
                     HorizontalDivider(modifier = Modifier.padding(bottom = 6.dp))
 
-                    entries.sortedByDescending { it.date }.forEach { entry ->
+                    entries.sortedBy { it.date }.forEach { entry ->
                         MinimalEntryRow(
                             entry = entry,
                             onClick = { onEntryClick(entry) }
