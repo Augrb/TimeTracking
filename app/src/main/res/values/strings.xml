@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">TimeTracking</string>
+    <string name="app_name">Zeiterfassung</string>
     <string name="app_version">1.0.0</string>
     <string name="time_format">%1$02d Std. %2$02d Min.</string>
     <string name="weekly_working_time">Wöchentliche Arbeitszeit: %s</string>
