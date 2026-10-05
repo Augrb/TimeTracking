@@ -21,5 +21,6 @@ data class TimeEntry(
     val pauseMinutes: Int,
     val workMinutes: Int,
     val note: String? = null,
-    val isSickDay: Boolean = false
+    val isSickDay: Boolean = false,
+    val isVacationDay: Boolean = false
 )

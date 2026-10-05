@@ -42,6 +42,12 @@ fun TimeEntryItem(
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.tertiary
                     )
+                } else if (entry.isVacationDay) {
+                    Text(
+                        text = "Urlaubstag",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.secondary
+                    )
                 } else {
                     // Arbeitszeit (Start - Ende)
                     Text(
@@ -77,6 +83,11 @@ fun TimeEntryItem(
                 SuggestionChip(
                     onClick = { },
                     label = { Text("Krank") }
+                )
+            } else if (entry.isVacationDay) {
+                SuggestionChip(
+                    onClick = { },
+                    label = { Text("Urlaub") }
                 )
             } else {
                 Text(

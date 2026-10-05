@@ -22,7 +22,7 @@ import java.time.ZoneId
 fun EditEntryDialog(
     entry: TimeEntry,
     onDismiss: () -> Unit,
-    onCheckForOverlap: (LocalDate, LocalTime, LocalTime, Boolean) -> TimeEntry?,
+    onCheckForOverlap: (LocalDate, LocalTime, LocalTime, Boolean, Boolean) -> TimeEntry?,
     onSave: (
         date: LocalDate,
         startTime: LocalTime,
@@ -30,12 +30,14 @@ fun EditEntryDialog(
         pauseStart: LocalTime,
         pauseEnd: LocalTime,
         note: String?,
-        isSickDay: Boolean
+        isSickDay: Boolean,
+        isVacationDay: Boolean
     ) -> Unit,
     onDelete: () -> Unit
 ) {
     var selectedDate by remember { mutableStateOf(entry.date) }
     var isSickDay by remember { mutableStateOf(entry.isSickDay) }
+    var isVacationDay by remember { mutableStateOf(entry.isVacationDay) }
     var startTimeInput by remember { mutableStateOf(DateTimeUtils.formatLocalTime(entry.startTime)) }
     var endTimeInput by remember { mutableStateOf(DateTimeUtils.formatLocalTime(entry.endTime)) }
     var pauseStartInput by remember { mutableStateOf(DateTimeUtils.formatLocalTime(entry.pauseStart)) }
@@ -86,29 +88,48 @@ fun EditEntryDialog(
                     }
                 }
 
-                // Krankheitstag Option
-                OutlinedCard(
-                    modifier = Modifier.fillMaxWidth()
-                ) {
+                // Eintragsart Auswahl (Arbeitstag, Krankheit, Urlaub)
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        text = "Eintragsart",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(12.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        Text(
-                            text = "Krankheitstag",
-                            style = MaterialTheme.typography.bodyMedium
+                        FilterChip(
+                            selected = !isSickDay && !isVacationDay,
+                            onClick = {
+                                isSickDay = false
+                                isVacationDay = false
+                            },
+                            label = { Text("Arbeitstag") },
+                            modifier = Modifier.weight(1f)
                         )
-                        Switch(
-                            checked = isSickDay,
-                            onCheckedChange = { isSickDay = it }
+                        FilterChip(
+                            selected = isSickDay,
+                            onClick = {
+                                isSickDay = true
+                                isVacationDay = false
+                            },
+                            label = { Text("Krankheit") },
+                            modifier = Modifier.weight(1f)
+                        )
+                        FilterChip(
+                            selected = isVacationDay,
+                            onClick = {
+                                isSickDay = false
+                                isVacationDay = true
+                            },
+                            label = { Text("Urlaub") },
+                            modifier = Modifier.weight(1f)
                         )
                     }
                 }
 
-                if (!isSickDay) {
+                if (!isSickDay && !isVacationDay) {
                     // Startzeit und Endzeit
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -216,9 +237,10 @@ fun EditEntryDialog(
         confirmButton = {
             Button(
                 onClick = {
-                    if (isSickDay) {
+                    val isSpecialDay = isSickDay || isVacationDay
+                    if (isSpecialDay) {
                         errorMessage = null
-                        val overlap = onCheckForOverlap(selectedDate, LocalTime.of(0, 0), LocalTime.of(0, 0), true)
+                        val overlap = onCheckForOverlap(selectedDate, LocalTime.of(0, 0), LocalTime.of(0, 0), isSickDay, isVacationDay)
                         if (overlap != null) {
                             overlappingEntryForWarning = overlap
                         } else {
@@ -229,7 +251,8 @@ fun EditEntryDialog(
                                 LocalTime.of(0, 0),
                                 LocalTime.of(0, 0),
                                 noteInput.ifBlank { null },
-                                true
+                                isSickDay,
+                                isVacationDay
                             )
                         }
                     } else {
@@ -245,7 +268,7 @@ fun EditEntryDialog(
                             parsedPauseEnd == null -> errorMessage = "Ungültiges Pausenende"
                             else -> {
                                 errorMessage = null
-                                val overlap = onCheckForOverlap(selectedDate, parsedStart, parsedEnd, false)
+                                val overlap = onCheckForOverlap(selectedDate, parsedStart, parsedEnd, false, false)
                                 if (overlap != null) {
                                     overlappingEntryForWarning = overlap
                                 } else {
@@ -256,6 +279,7 @@ fun EditEntryDialog(
                                         parsedPauseStart,
                                         parsedPauseEnd,
                                         noteInput.ifBlank { null },
+                                        false,
                                         false
                                     )
                                 }
@@ -292,7 +316,11 @@ fun EditEntryDialog(
             onDismissRequest = { overlappingEntryForWarning = null },
             title = { Text("Zeitüberschneidung nicht möglich") },
             text = {
-                val details = if (overlap.isSickDay) "Krankheitstag" else "${overlap.startTime} - ${overlap.endTime}"
+                val details = when {
+                    overlap.isSickDay -> "Krankheitstag"
+                    overlap.isVacationDay -> "Urlaubstag"
+                    else -> "${overlap.startTime} - ${overlap.endTime}"
+                }
                 Text(
                     "Am ${selectedDate.format(DateTimeUtils.DATE_FORMATTER_GERMAN)} existiert bereits ein Eintrag " +
                             "($details), der sich mit diesem Zeitraum überschneidet.\n\n" +

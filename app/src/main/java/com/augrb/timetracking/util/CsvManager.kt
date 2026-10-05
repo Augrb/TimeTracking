@@ -12,20 +12,26 @@ object CsvManager {
      */
     fun generateCsvData(entries: List<TimeEntry>): String {
         val sb = StringBuilder()
-        sb.append("Datum;Startzeit;Endzeit;Pausenbeginn;Pausenende;Pausenminuten;Arbeitsminuten;Arbeitszeit (HH:mm);Krankheitstag;Notiz\n")
+        sb.append("Datum;Startzeit;Endzeit;Pausenbeginn;Pausenende;Pausenminuten;Arbeitsminuten;Arbeitszeit (HH:mm);Eintragsart;Notiz\n")
 
         val dateFormatter = DateTimeUtils.DATE_FORMATTER_GERMAN
         entries.sortedByDescending { it.date }.forEach { entry ->
             val dateStr = entry.date.format(dateFormatter)
             val noteFormatted = entry.note?.replace(";", ",")?.replace("\n", " ") ?: ""
 
-            if (entry.isSickDay) {
-                sb.append("$dateStr;-;-;-;-;0;0;00:00;Ja;$noteFormatted\n")
+            val typeStr = when {
+                entry.isSickDay -> "Krankheitstag"
+                entry.isVacationDay -> "Urlaubstag"
+                else -> "Arbeitstag"
+            }
+
+            if (entry.isSickDay || entry.isVacationDay) {
+                sb.append("$dateStr;-;-;-;-;0;0;00:00;$typeStr;$noteFormatted\n")
             } else {
                 val hours = entry.workMinutes / 60
                 val mins = entry.workMinutes % 60
                 val formattedDuration = String.format(Locale.getDefault(), "%02d:%02d", hours, mins)
-                sb.append("$dateStr;${entry.startTime};${entry.endTime};${entry.pauseStart};${entry.pauseEnd};${entry.pauseMinutes};${entry.workMinutes};$formattedDuration;Nein;$noteFormatted\n")
+                sb.append("$dateStr;${entry.startTime};${entry.endTime};${entry.pauseStart};${entry.pauseEnd};${entry.pauseMinutes};${entry.workMinutes};$formattedDuration;$typeStr;$noteFormatted\n")
             }
         }
         return sb.toString()

@@ -73,10 +73,10 @@ fun OverviewScreen(viewModel: TimeTrackerViewModel) {
         EditEntryDialog(
             entry = entry,
             onDismiss = { selectedEntryForEdit = null },
-            onCheckForOverlap = { date, start, end, isSickDay ->
-                viewModel.checkForOverlap(date, start, end, isSickDay = isSickDay, ignoreEntryId = entry.id)
+            onCheckForOverlap = { date, start, end, isSickDay, isVacationDay ->
+                viewModel.checkForOverlap(date, start, end, isSickDay = isSickDay, isVacationDay = isVacationDay, ignoreEntryId = entry.id)
             },
-            onSave = { date, startTime, endTime, pauseStart, pauseEnd, note, isSickDay ->
+            onSave = { date, startTime, endTime, pauseStart, pauseEnd, note, isSickDay, isVacationDay ->
                 viewModel.updateTimeEntry(
                     id = entry.id,
                     date = date,
@@ -85,7 +85,8 @@ fun OverviewScreen(viewModel: TimeTrackerViewModel) {
                     pauseStart = pauseStart,
                     pauseEnd = pauseEnd,
                     note = note,
-                    isSickDay = isSickDay
+                    isSickDay = isSickDay,
+                    isVacationDay = isVacationDay
                 )
                 selectedEntryForEdit = null
             },

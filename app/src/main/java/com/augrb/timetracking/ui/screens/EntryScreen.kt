@@ -27,6 +27,7 @@ fun EntryScreen(
 ) {
     var selectedDate by remember { mutableStateOf(LocalDate.now()) }
     var isSickDay by remember { mutableStateOf(false) }
+    var isVacationDay by remember { mutableStateOf(false) }
     var startTimeInput by remember(viewModel.defaultStartTime) { mutableStateOf(viewModel.defaultStartTime) }
     var endTimeInput by remember(viewModel.defaultEndTime) { mutableStateOf(viewModel.defaultEndTime) }
     var pauseStartInput by remember(viewModel.defaultPauseStart) { mutableStateOf(viewModel.defaultPauseStart) }
@@ -80,36 +81,48 @@ fun EntryScreen(
             }
         }
 
-        // Krankheitstag Option
-        OutlinedCard(
-            modifier = Modifier.fillMaxWidth()
-        ) {
+        // Eintragsart Auswahl (Arbeitstag, Krankheit, Urlaub)
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(
+                text = "Eintragsart",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Column {
-                    Text(
-                        text = "Krankheitstag",
-                        style = MaterialTheme.typography.titleMedium
-                    )
-                    Text(
-                        text = "Als krank gemeldet eintragen",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                Switch(
-                    checked = isSickDay,
-                    onCheckedChange = { isSickDay = it }
+                FilterChip(
+                    selected = !isSickDay && !isVacationDay,
+                    onClick = {
+                        isSickDay = false
+                        isVacationDay = false
+                    },
+                    label = { Text("Arbeitstag") },
+                    modifier = Modifier.weight(1f)
+                )
+                FilterChip(
+                    selected = isSickDay,
+                    onClick = {
+                        isSickDay = true
+                        isVacationDay = false
+                    },
+                    label = { Text("Krankheit") },
+                    modifier = Modifier.weight(1f)
+                )
+                FilterChip(
+                    selected = isVacationDay,
+                    onClick = {
+                        isSickDay = false
+                        isVacationDay = true
+                    },
+                    label = { Text("Urlaub") },
+                    modifier = Modifier.weight(1f)
                 )
             }
         }
 
-        if (!isSickDay) {
+        if (!isSickDay && !isVacationDay) {
             // Eingabefelder für Arbeitsstart und -ende
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -216,13 +229,15 @@ fun EntryScreen(
         // Speichern Button
         Button(
             onClick = {
-                if (isSickDay) {
+                val isSpecialDay = isSickDay || isVacationDay
+                if (isSpecialDay) {
                     errorMessage = null
                     val overlap = viewModel.checkForOverlap(
                         selectedDate,
                         LocalTime.of(0, 0),
                         LocalTime.of(0, 0),
-                        isSickDay = true
+                        isSickDay = isSickDay,
+                        isVacationDay = isVacationDay
                     )
                     if (overlap != null) {
                         overlappingEntryForWarning = overlap
@@ -234,8 +249,17 @@ fun EntryScreen(
                             pauseStart = LocalTime.of(0, 0),
                             pauseEnd = LocalTime.of(0, 0),
                             note = noteInput.ifBlank { null },
-                            isSickDay = true
+                            isSickDay = isSickDay,
+                            isVacationDay = isVacationDay
                         )
+                        // Reset inputs back to defaults
+                        startTimeInput = viewModel.defaultStartTime
+                        endTimeInput = viewModel.defaultEndTime
+                        pauseStartInput = viewModel.defaultPauseStart
+                        pauseEndInput = viewModel.defaultPauseEnd
+                        noteInput = ""
+                        isSickDay = false
+                        isVacationDay = false
                         onEntrySaved()
                     }
                 } else {
@@ -246,7 +270,7 @@ fun EntryScreen(
 
                     when {
                         parsedStart == null -> errorMessage = "Ungültige Startzeit (z.B. 08:00)"
-                        parsedEnd == null -> errorMessage = "Ungültige Endzeit (z.B. 16:30)"
+                        parsedEnd == null -> errorMessage = "Ungültige Endzeit (z.B. 16:00)"
                         parsedPauseStart == null -> errorMessage = "Ungültiger Pausenbeginn (z.B. 11:30)"
                         parsedPauseEnd == null -> errorMessage = "Ungültiges Pausenende (z.B. 12:00)"
                         else -> {
@@ -255,7 +279,8 @@ fun EntryScreen(
                                 selectedDate,
                                 parsedStart,
                                 parsedEnd,
-                                isSickDay = false
+                                isSickDay = false,
+                                isVacationDay = false
                             )
                             if (overlap != null) {
                                 overlappingEntryForWarning = overlap
@@ -267,8 +292,15 @@ fun EntryScreen(
                                     pauseStart = parsedPauseStart,
                                     pauseEnd = parsedPauseEnd,
                                     note = noteInput.ifBlank { null },
-                                    isSickDay = false
+                                    isSickDay = false,
+                                    isVacationDay = false
                                 )
+                                // Reset inputs back to defaults
+                                startTimeInput = viewModel.defaultStartTime
+                                endTimeInput = viewModel.defaultEndTime
+                                pauseStartInput = viewModel.defaultPauseStart
+                                pauseEndInput = viewModel.defaultPauseEnd
+                                noteInput = ""
                                 onEntrySaved()
                             }
                         }
@@ -289,7 +321,11 @@ fun EntryScreen(
             onDismissRequest = { overlappingEntryForWarning = null },
             title = { Text("Zeitüberschneidung nicht möglich") },
             text = {
-                val details = if (overlap.isSickDay) "Krankheitstag" else "${overlap.startTime} - ${overlap.endTime}"
+                val details = when {
+                    overlap.isSickDay -> "Krankheitstag"
+                    overlap.isVacationDay -> "Urlaubstag"
+                    else -> "${overlap.startTime} - ${overlap.endTime}"
+                }
                 Text(
                     "Am ${selectedDate.format(DateTimeUtils.DATE_FORMATTER_GERMAN)} existiert bereits ein Eintrag " +
                             "($details), der sich mit diesem Zeitraum überschneidet.\n\n" +

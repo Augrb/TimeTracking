@@ -107,22 +107,25 @@ class TimeTrackerViewModel(
         pauseStart: LocalTime,
         pauseEnd: LocalTime,
         note: String? = null,
-        isSickDay: Boolean = false
+        isSickDay: Boolean = false,
+        isVacationDay: Boolean = false
     ) {
         viewModelScope.launch {
-            val calculatedPauseMinutes = if (isSickDay) 0 else calculateNetDuration(pauseStart, pauseEnd, 0)
-            val calculatedWorkMinutes = if (isSickDay) 0 else calculateNetDuration(startTime, endTime, calculatedPauseMinutes)
+            val isSpecialDay = isSickDay || isVacationDay
+            val calculatedPauseMinutes = if (isSpecialDay) 0 else calculateNetDuration(pauseStart, pauseEnd, 0)
+            val calculatedWorkMinutes = if (isSpecialDay) 0 else calculateNetDuration(startTime, endTime, calculatedPauseMinutes)
 
             val newEntry = TimeEntry(
                 date = date,
-                startTime = if (isSickDay) LocalTime.of(0, 0) else startTime,
-                endTime = if (isSickDay) LocalTime.of(0, 0) else endTime,
-                pauseStart = if (isSickDay) LocalTime.of(0, 0) else pauseStart,
-                pauseEnd = if (isSickDay) LocalTime.of(0, 0) else pauseEnd,
+                startTime = if (isSpecialDay) LocalTime.of(0, 0) else startTime,
+                endTime = if (isSpecialDay) LocalTime.of(0, 0) else endTime,
+                pauseStart = if (isSpecialDay) LocalTime.of(0, 0) else pauseStart,
+                pauseEnd = if (isSpecialDay) LocalTime.of(0, 0) else pauseEnd,
                 pauseMinutes = calculatedPauseMinutes,
                 workMinutes = calculatedWorkMinutes,
                 note = note,
-                isSickDay = isSickDay
+                isSickDay = isSickDay,
+                isVacationDay = isVacationDay
             )
             repository.insertEntry(newEntry)
         }
@@ -137,23 +140,26 @@ class TimeTrackerViewModel(
         pauseStart: LocalTime,
         pauseEnd: LocalTime,
         note: String? = null,
-        isSickDay: Boolean = false
+        isSickDay: Boolean = false,
+        isVacationDay: Boolean = false
     ) {
         viewModelScope.launch {
-            val calculatedPauseMinutes = if (isSickDay) 0 else calculateNetDuration(pauseStart, pauseEnd, 0)
-            val calculatedWorkMinutes = if (isSickDay) 0 else calculateNetDuration(startTime, endTime, calculatedPauseMinutes)
+            val isSpecialDay = isSickDay || isVacationDay
+            val calculatedPauseMinutes = if (isSpecialDay) 0 else calculateNetDuration(pauseStart, pauseEnd, 0)
+            val calculatedWorkMinutes = if (isSpecialDay) 0 else calculateNetDuration(startTime, endTime, calculatedPauseMinutes)
 
             val updatedEntry = TimeEntry(
                 id = id,
                 date = date,
-                startTime = if (isSickDay) LocalTime.of(0, 0) else startTime,
-                endTime = if (isSickDay) LocalTime.of(0, 0) else endTime,
-                pauseStart = if (isSickDay) LocalTime.of(0, 0) else pauseStart,
-                pauseEnd = if (isSickDay) LocalTime.of(0, 0) else pauseEnd,
+                startTime = if (isSpecialDay) LocalTime.of(0, 0) else startTime,
+                endTime = if (isSpecialDay) LocalTime.of(0, 0) else endTime,
+                pauseStart = if (isSpecialDay) LocalTime.of(0, 0) else pauseStart,
+                pauseEnd = if (isSpecialDay) LocalTime.of(0, 0) else pauseEnd,
                 pauseMinutes = calculatedPauseMinutes,
                 workMinutes = calculatedWorkMinutes,
                 note = note,
-                isSickDay = isSickDay
+                isSickDay = isSickDay,
+                isVacationDay = isVacationDay
             )
             repository.updateEntry(updatedEntry)
         }
@@ -172,12 +178,14 @@ class TimeTrackerViewModel(
         startTime: LocalTime,
         endTime: LocalTime,
         isSickDay: Boolean = false,
+        isVacationDay: Boolean = false,
         ignoreEntryId: Long = 0
     ): TimeEntry? {
         val entries = uiState.value.recentEntries
+        val isSpecialDay = isSickDay || isVacationDay
         return entries.firstOrNull { existing ->
             if (existing.id == ignoreEntryId || existing.date != date) return@firstOrNull false
-            if (isSickDay || existing.isSickDay) {
+            if (isSpecialDay || existing.isSickDay || existing.isVacationDay) {
                 true
             } else {
                 timesOverlap(startTime, endTime, existing.startTime, existing.endTime)
