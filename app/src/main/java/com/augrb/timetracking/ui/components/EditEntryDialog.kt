@@ -88,44 +88,49 @@ fun EditEntryDialog(
                     }
                 }
 
-                // Eintragsart Auswahl (Arbeitstag, Krankheit, Urlaub)
+                // Eintragsart Auswahl (Arbeit, Krankheit, Urlaub)
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(
                         text = "Eintragsart",
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    SingleChoiceSegmentedButtonRow(
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        FilterChip(
+                        SegmentedButton(
                             selected = !isSickDay && !isVacationDay,
                             onClick = {
                                 isSickDay = false
                                 isVacationDay = false
                             },
-                            label = { Text("Arbeitstag") },
-                            modifier = Modifier.weight(1f)
-                        )
-                        FilterChip(
+                            shape = SegmentedButtonDefaults.itemShape(index = 0, count = 3),
+                            icon = {}
+                        ) {
+                            Text("Arbeit")
+                        }
+                        SegmentedButton(
                             selected = isSickDay,
                             onClick = {
                                 isSickDay = true
                                 isVacationDay = false
                             },
-                            label = { Text("Krankheit") },
-                            modifier = Modifier.weight(1f)
-                        )
-                        FilterChip(
+                            shape = SegmentedButtonDefaults.itemShape(index = 1, count = 3),
+                            icon = {}
+                        ) {
+                            Text("Krankheit")
+                        }
+                        SegmentedButton(
                             selected = isVacationDay,
                             onClick = {
                                 isSickDay = false
                                 isVacationDay = true
                             },
-                            label = { Text("Urlaub") },
-                            modifier = Modifier.weight(1f)
-                        )
+                            shape = SegmentedButtonDefaults.itemShape(index = 2, count = 3),
+                            icon = {}
+                        ) {
+                            Text("Urlaub")
+                        }
                     }
                 }
 
