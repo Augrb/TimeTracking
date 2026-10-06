@@ -28,6 +28,7 @@ fun EntryScreen(
     var selectedDate by remember { mutableStateOf(LocalDate.now()) }
     var isSickDay by remember { mutableStateOf(false) }
     var isVacationDay by remember { mutableStateOf(false) }
+    var noPause by remember { mutableStateOf(false) }
     var startTimeInput by remember(viewModel.defaultStartTime) { mutableStateOf(viewModel.defaultStartTime) }
     var endTimeInput by remember(viewModel.defaultEndTime) { mutableStateOf(viewModel.defaultEndTime) }
     var pauseStartInput by remember(viewModel.defaultPauseStart) { mutableStateOf(viewModel.defaultPauseStart) }
@@ -139,7 +140,7 @@ fun EntryScreen(
                         startTimeInput = it
                         errorMessage = null
                     },
-                    label = { Text("Startzeit (HH:mm)") },
+                    label = { Text("Startzeit (hh:mm)") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     isError = startTimeInput.isNotEmpty() && DateTimeUtils.parseTime(startTimeInput) == null,
                     trailingIcon = {
@@ -156,7 +157,7 @@ fun EntryScreen(
                         endTimeInput = it
                         errorMessage = null
                     },
-                    label = { Text("Endzeit (HH:mm)") },
+                    label = { Text("Endzeit (hh:mm)") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     isError = endTimeInput.isNotEmpty() && DateTimeUtils.parseTime(endTimeInput) == null,
                     trailingIcon = {
@@ -168,49 +169,76 @@ fun EntryScreen(
                 )
             }
 
-            // Eingabefelder für Pausenstart und -ende
+            // Keine Pause Checkbox
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(16.dp)
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                OutlinedTextField(
-                    value = pauseStartInput,
-                    onValueChange = { newInput ->
-                        pauseStartInput = newInput
-                        errorMessage = null
-                        val parsedPauseStart = DateTimeUtils.parseTime(newInput)
-                        if (parsedPauseStart != null) {
-                            val autoPauseEnd = parsedPauseStart.plusMinutes(30)
-                            pauseEndInput = DateTimeUtils.formatLocalTime(autoPauseEnd)
-                        }
-                    },
-                    label = { Text("Pausenbeginn (HH:mm)") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    isError = pauseStartInput.isNotEmpty() && DateTimeUtils.parseTime(pauseStartInput) == null,
-                    trailingIcon = {
-                        TextButton(onClick = { activeTimePickerField = TimeField.PAUSE_START }) {
-                            Text("🕒")
-                        }
-                    },
-                    modifier = Modifier.weight(1f)
+                Text(
+                    text = "Keine Pause gemacht",
+                    style = MaterialTheme.typography.bodyMedium
                 )
+                Checkbox(
+                    checked = noPause,
+                    onCheckedChange = { isChecked ->
+                        noPause = isChecked
+                        if (isChecked) {
+                            pauseStartInput = "00:00"
+                            pauseEndInput = "00:00"
+                        } else {
+                            pauseStartInput = viewModel.defaultPauseStart
+                            pauseEndInput = viewModel.defaultPauseEnd
+                        }
+                    }
+                )
+            }
 
-                OutlinedTextField(
-                    value = pauseEndInput,
-                    onValueChange = {
-                        pauseEndInput = it
-                        errorMessage = null
-                    },
-                    label = { Text("Pausenende (HH:mm)") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    isError = pauseEndInput.isNotEmpty() && DateTimeUtils.parseTime(pauseEndInput) == null,
-                    trailingIcon = {
-                        TextButton(onClick = { activeTimePickerField = TimeField.PAUSE_END }) {
-                            Text("🕒")
-                        }
-                    },
-                    modifier = Modifier.weight(1f)
-                )
+            if (!noPause) {
+                // Eingabefelder für Pausenstart und -ende
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    OutlinedTextField(
+                        value = pauseStartInput,
+                        onValueChange = { newInput ->
+                            pauseStartInput = newInput
+                            errorMessage = null
+                            val parsedPauseStart = DateTimeUtils.parseTime(newInput)
+                            if (parsedPauseStart != null) {
+                                val autoPauseEnd = parsedPauseStart.plusMinutes(30)
+                                pauseEndInput = DateTimeUtils.formatLocalTime(autoPauseEnd)
+                            }
+                        },
+                        label = { Text("Pausenbeginn (hh:mm)") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        isError = pauseStartInput.isNotEmpty() && DateTimeUtils.parseTime(pauseStartInput) == null,
+                        trailingIcon = {
+                            TextButton(onClick = { activeTimePickerField = TimeField.PAUSE_START }) {
+                                Text("🕒")
+                            }
+                        },
+                        modifier = Modifier.weight(1f)
+                    )
+
+                    OutlinedTextField(
+                        value = pauseEndInput,
+                        onValueChange = {
+                            pauseEndInput = it
+                            errorMessage = null
+                        },
+                        label = { Text("Pausenende (hh:mm)") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        isError = pauseEndInput.isNotEmpty() && DateTimeUtils.parseTime(pauseEndInput) == null,
+                        trailingIcon = {
+                            TextButton(onClick = { activeTimePickerField = TimeField.PAUSE_END }) {
+                                Text("🕒")
+                            }
+                        },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
             }
         }
 
@@ -265,19 +293,20 @@ fun EntryScreen(
                         noteInput = ""
                         isSickDay = false
                         isVacationDay = false
+                        noPause = false
                         onEntrySaved()
                     }
                 } else {
                     val parsedStart = DateTimeUtils.parseTime(startTimeInput)
                     val parsedEnd = DateTimeUtils.parseTime(endTimeInput)
-                    val parsedPauseStart = DateTimeUtils.parseTime(pauseStartInput)
-                    val parsedPauseEnd = DateTimeUtils.parseTime(pauseEndInput)
+                    val parsedPauseStart = if (noPause) LocalTime.of(0, 0) else DateTimeUtils.parseTime(pauseStartInput)
+                    val parsedPauseEnd = if (noPause) LocalTime.of(0, 0) else DateTimeUtils.parseTime(pauseEndInput)
 
                     when {
                         parsedStart == null -> errorMessage = "Ungültige Startzeit (z.B. 08:00)"
                         parsedEnd == null -> errorMessage = "Ungültige Endzeit (z.B. 16:00)"
-                        parsedPauseStart == null -> errorMessage = "Ungültiger Pausenbeginn (z.B. 11:30)"
-                        parsedPauseEnd == null -> errorMessage = "Ungültiges Pausenende (z.B. 12:00)"
+                        !noPause && parsedPauseStart == null -> errorMessage = "Ungültiger Pausenbeginn (z.B. 11:30)"
+                        !noPause && parsedPauseEnd == null -> errorMessage = "Ungültiges Pausenende (z.B. 12:00)"
                         else -> {
                             errorMessage = null
                             val overlap = viewModel.checkForOverlap(
@@ -294,8 +323,8 @@ fun EntryScreen(
                                     date = selectedDate,
                                     startTime = parsedStart,
                                     endTime = parsedEnd,
-                                    pauseStart = parsedPauseStart,
-                                    pauseEnd = parsedPauseEnd,
+                                    pauseStart = parsedPauseStart ?: LocalTime.of(0, 0),
+                                    pauseEnd = parsedPauseEnd ?: LocalTime.of(0, 0),
                                     note = noteInput.ifBlank { null },
                                     isSickDay = false,
                                     isVacationDay = false
@@ -306,6 +335,7 @@ fun EntryScreen(
                                 pauseStartInput = viewModel.defaultPauseStart
                                 pauseEndInput = viewModel.defaultPauseEnd
                                 noteInput = ""
+                                noPause = false
                                 onEntrySaved()
                             }
                         }
@@ -316,7 +346,7 @@ fun EntryScreen(
                 .fillMaxWidth()
                 .height(50.dp)
         ) {
-            Text("Eintrag Speichern")
+            Text("Eintrag speichern")
         }
     }
 
