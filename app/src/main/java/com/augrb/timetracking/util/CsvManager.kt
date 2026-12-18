@@ -3,6 +3,7 @@ package com.augrb.timetracking.util
 import android.content.Context
 import android.net.Uri
 import com.augrb.timetracking.data.local.TimeEntry
+import java.time.LocalTime
 import java.util.Locale
 
 object CsvManager {
@@ -15,7 +16,7 @@ object CsvManager {
         sb.append("Datum;Startzeit;Endzeit;Pausenbeginn;Pausenende;Pausenminuten;Arbeitsminuten;Arbeitszeit (HH:mm);Eintragsart;Notiz\n")
 
         val dateFormatter = DateTimeUtils.DATE_FORMATTER_GERMAN
-        entries.sortedByDescending { it.date }.forEach { entry ->
+        entries.sortedBy { it.date }.forEach { entry ->
             val dateStr = entry.date.format(dateFormatter)
             val noteFormatted = entry.note?.replace(";", ",")?.replace("\n", " ") ?: ""
 
@@ -28,10 +29,13 @@ object CsvManager {
             if (entry.isSickDay || entry.isVacationDay) {
                 sb.append("$dateStr;-;-;-;-;0;0;00:00;$typeStr;$noteFormatted\n")
             } else {
+                val pStartStr = if (entry.pauseMinutes == 0 && entry.pauseStart == LocalTime.of(0, 0)) "-" else entry.pauseStart.toString()
+                val pEndStr = if (entry.pauseMinutes == 0 && entry.pauseEnd == LocalTime.of(0, 0)) "-" else entry.pauseEnd.toString()
                 val hours = entry.workMinutes / 60
                 val mins = entry.workMinutes % 60
                 val formattedDuration = String.format(Locale.getDefault(), "%02d:%02d", hours, mins)
-                sb.append("$dateStr;${entry.startTime};${entry.endTime};${entry.pauseStart};${entry.pauseEnd};${entry.pauseMinutes};${entry.workMinutes};$formattedDuration;$typeStr;$noteFormatted\n")
+
+                sb.append("$dateStr;${entry.startTime};${entry.endTime};$pStartStr;$pEndStr;${entry.pauseMinutes};${entry.workMinutes};$formattedDuration;$typeStr;$noteFormatted\n")
             }
         }
         return sb.toString()

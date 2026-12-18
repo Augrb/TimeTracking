@@ -14,6 +14,10 @@ import com.augrb.timetracking.ui.components.SummaryCard
 import com.augrb.timetracking.ui.components.TimeEntryItem
 import com.augrb.timetracking.ui.viewmodel.TimeTrackerViewModel
 import com.augrb.timetracking.util.DateTimeUtils
+import java.time.DayOfWeek
+import java.time.LocalDate
+import java.time.temporal.TemporalAdjusters
+import kotlin.math.roundToInt
 
 @Composable
 fun OverviewScreen(viewModel: TimeTrackerViewModel) {
@@ -32,6 +36,34 @@ fun OverviewScreen(viewModel: TimeTrackerViewModel) {
         )
 
         // Dashboard Cards (Woche & Monat)
+        val formattedTarget = String.format(java.util.Locale.GERMAN, "%.2f Std.", viewModel.weeklyTargetHours)
+        val dailyTargetMinutes = if (viewModel.workDaysPerWeek > 0) {
+            ((viewModel.weeklyTargetHours / viewModel.workDaysPerWeek) * 60).roundToInt()
+        } else {
+            0
+        }
+
+        val startOfWeek = remember { LocalDate.now().with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)) }
+        val endOfWeek = remember { LocalDate.now().with(TemporalAdjusters.nextOrSame(DayOfWeek.SUNDAY)) }
+
+        val currentWeekEntries = remember(uiState.recentEntries) {
+            uiState.recentEntries.filter { it.date in startOfWeek..endOfWeek }
+        }
+
+        val effectiveWeeklyMinutes = remember(currentWeekEntries, dailyTargetMinutes) {
+            currentWeekEntries.sumOf { entry ->
+                if (entry.isSickDay || entry.isVacationDay) {
+                    dailyTargetMinutes
+                } else {
+                    entry.workMinutes
+                }
+            }
+        }
+
+        val targetMinutes = (viewModel.weeklyTargetHours * 60).roundToInt()
+        val diffMinutes = effectiveWeeklyMinutes - targetMinutes
+        val diffFormatted = DateTimeUtils.formatDifferenceMinutes(diffMinutes)
+
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(16.dp)
@@ -39,6 +71,9 @@ fun OverviewScreen(viewModel: TimeTrackerViewModel) {
             SummaryCard(
                 title = "Diese Woche",
                 value = DateTimeUtils.formatMinutes(uiState.weeklyMinutes),
+                subtitle = "Soll: $formattedTarget",
+                diffText = if (diffMinutes >= 0) "Plusstunden: $diffFormatted" else "Minusstunden: $diffFormatted",
+                diffIsPositive = diffMinutes >= 0,
                 modifier = Modifier.weight(1f)
             )
             SummaryCard(

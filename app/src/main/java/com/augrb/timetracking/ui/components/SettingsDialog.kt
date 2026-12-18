@@ -34,11 +34,13 @@ fun SettingsDialog(
     val uiState by viewModel.uiState.collectAsState()
     var exportStatusMessage by remember { mutableStateOf<String?>(null) }
 
-    // Standard-Zeiten lokale States
+    // Standard-Zeiten, Soll-Arbeitszeit & Werktage lokale States
     var defaultStartInput by remember { mutableStateOf(viewModel.defaultStartTime) }
     var defaultEndInput by remember { mutableStateOf(viewModel.defaultEndTime) }
     var defaultPauseStartInput by remember { mutableStateOf(viewModel.defaultPauseStart) }
     var defaultPauseEndInput by remember { mutableStateOf(viewModel.defaultPauseEnd) }
+    var weeklyTargetInput by remember { mutableStateOf(viewModel.weeklyTargetHoursInput) }
+    var workDaysInput by remember { mutableStateOf(viewModel.workDaysPerWeek.toString()) }
     var activeDefaultPickerField by remember { mutableStateOf<TimeField?>(null) }
 
     val exportLauncher = rememberLauncherForActivityResult(
@@ -206,7 +208,61 @@ fun SettingsDialog(
 
                 HorizontalDivider()
 
-                // Sektion 3: Daten-Export (CSV)
+                // Sektion 3: Soll-Arbeitszeit & Werktage
+                Text(
+                    text = "Soll-Arbeitszeit & Werktage",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+
+                Text(
+                    text = "Legen Sie fest, wie viele Stunden und Werktage (0-7) Sie pro Woche zu arbeiten haben.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedTextField(
+                        value = weeklyTargetInput,
+                        onValueChange = { newInput ->
+                            if (newInput.matches(Regex("""^\d*([.,]\d{0,2})?$"""))) {
+                                weeklyTargetInput = newInput
+                                viewModel.updateWeeklyTargetHours(newInput)
+                            }
+                        },
+                        label = { Text("Soll-Std./Woche") },
+                        placeholder = { Text("z.B. 40.00") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        modifier = Modifier.weight(1f)
+                    )
+
+                    OutlinedTextField(
+                        value = workDaysInput,
+                        onValueChange = { newInput ->
+                            if (newInput.isEmpty()) {
+                                workDaysInput = ""
+                                viewModel.updateWorkDaysPerWeek(0)
+                            } else {
+                                val parsed = newInput.toIntOrNull()
+                                if (parsed != null && parsed in 0..7) {
+                                    workDaysInput = newInput
+                                    viewModel.updateWorkDaysPerWeek(parsed)
+                                }
+                            }
+                        },
+                        label = { Text("Werktage (0-7)") },
+                        placeholder = { Text("z.B. 5") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
+                HorizontalDivider()
+
+                // Sektion 4: Daten-Export (CSV)
                 Text(
                     text = "Daten-Export",
                     style = MaterialTheme.typography.titleMedium,

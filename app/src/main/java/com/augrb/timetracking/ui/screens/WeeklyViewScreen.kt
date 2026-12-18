@@ -24,6 +24,7 @@ import java.time.format.DateTimeFormatter
 import java.time.temporal.TemporalAdjusters
 import java.time.temporal.WeekFields
 import java.util.Locale
+import kotlin.math.roundToInt
 
 data class CalendarWeekKey(
     val year: Int,
@@ -84,6 +85,8 @@ fun WeeklyViewScreen(viewModel: TimeTrackerViewModel) {
                     WeekSection(
                         weekKey = weekKey,
                         entries = entriesForWeek,
+                        weeklyTargetHours = viewModel.weeklyTargetHours,
+                        workDaysPerWeek = viewModel.workDaysPerWeek,
                         isExpanded = isExpanded,
                         onToggleExpand = {
                             expandedWeeks = if (isExpanded) {
@@ -135,6 +138,8 @@ fun WeeklyViewScreen(viewModel: TimeTrackerViewModel) {
 private fun WeekSection(
     weekKey: CalendarWeekKey,
     entries: List<TimeEntry>,
+    weeklyTargetHours: Double,
+    workDaysPerWeek: Int,
     isExpanded: Boolean,
     onToggleExpand: () -> Unit,
     onEntryClick: (TimeEntry) -> Unit
@@ -143,6 +148,28 @@ private fun WeekSection(
     val workDaysCount = remember(entries) { entries.count { !it.isSickDay && !it.isVacationDay } }
     val sickDaysCount = remember(entries) { entries.count { it.isSickDay } }
     val vacationDaysCount = remember(entries) { entries.count { it.isVacationDay } }
+
+    val dailyTargetMinutes = remember(weeklyTargetHours, workDaysPerWeek) {
+        if (workDaysPerWeek > 0) {
+            ((weeklyTargetHours / workDaysPerWeek) * 60).roundToInt()
+        } else {
+            0
+        }
+    }
+
+    val effectiveMinutes = remember(entries, dailyTargetMinutes) {
+        entries.sumOf { entry ->
+            if (entry.isSickDay || entry.isVacationDay) {
+                dailyTargetMinutes
+            } else {
+                entry.workMinutes
+            }
+        }
+    }
+
+    val targetMinutes = remember(weeklyTargetHours) { (weeklyTargetHours * 60).roundToInt() }
+    val diffMinutes = effectiveMinutes - targetMinutes
+    val diffFormatted = remember(diffMinutes) { DateTimeUtils.formatDifferenceMinutes(diffMinutes) }
 
     val shortDateFormatter = remember { DateTimeFormatter.ofPattern("dd.MM.", Locale.GERMAN) }
 
@@ -186,6 +213,17 @@ private fun WeekSection(
                         style = MaterialTheme.typography.bodySmall,
                         fontWeight = FontWeight.Medium,
                         color = MaterialTheme.colorScheme.primary
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = if (diffMinutes >= 0) "Plusstunden: $diffFormatted" else "Minusstunden: $diffFormatted",
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.Bold,
+                        color = when {
+                            diffMinutes > 0 -> MaterialTheme.colorScheme.primary
+                            diffMinutes < 0 -> MaterialTheme.colorScheme.error
+                            else -> MaterialTheme.colorScheme.onSurfaceVariant
+                        }
                     )
                 }
 
@@ -239,11 +277,26 @@ private fun MinimalEntryRow(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                text = entry.date.format(DateTimeUtils.DAY_DATE_FORMATTER_GERMAN),
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.Medium
-            )
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Text(
+                    text = entry.date.format(DateTimeUtils.DAY_DATE_FORMATTER_GERMAN),
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Medium
+                )
+
+                if (!entry.note.isNullOrBlank()) {
+                    Text(
+                        text = entry.note,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.outline
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.width(8.dp))
 
             if (entry.isSickDay) {
                 Text(

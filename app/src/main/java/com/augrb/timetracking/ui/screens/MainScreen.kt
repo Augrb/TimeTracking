@@ -26,7 +26,7 @@ fun MainScreen(viewModel: TimeTrackerViewModel) {
     val pagerState = rememberPagerState { 3 }
     val coroutineScope = rememberCoroutineScope()
 
-    var selectedPeriodMode by remember { mutableStateOf(PeriodViewMode.MONTHLY) }
+    var selectedPeriodMode by remember { mutableStateOf(PeriodViewMode.WEEKLY) }
     var showPeriodDropdown by remember { mutableStateOf(false) }
     var showSettingsDialog by remember { mutableStateOf(false) }
 

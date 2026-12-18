@@ -5,6 +5,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.augrb.timetracking.data.local.TimeEntry
 import com.augrb.timetracking.util.DateTimeUtils
@@ -69,7 +70,7 @@ fun TimeEntryItem(
                 if (!entry.note.isNullOrBlank()) {
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
-                        text = "Notiz: ${entry.note}",
+                        text = entry.note,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.outline
                     )
@@ -105,6 +106,9 @@ fun TimeEntryItem(
 fun SummaryCard(
     title: String,
     value: String,
+    subtitle: String? = null,
+    diffText: String? = null,
+    diffIsPositive: Boolean = true,
     modifier: Modifier = Modifier
 ) {
     Card(
@@ -115,6 +119,23 @@ fun SummaryCard(
             Text(text = title, style = MaterialTheme.typography.labelMedium)
             Spacer(modifier = Modifier.height(4.dp))
             Text(text = value, style = MaterialTheme.typography.titleMedium)
+            subtitle?.let {
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = it,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.75f)
+                )
+            }
+            diffText?.let {
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = it,
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.Bold,
+                    color = if (diffIsPositive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
+                )
+            }
         }
     }
 }

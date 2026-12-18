@@ -45,7 +45,7 @@ object DateTimeUtils {
     }
 
     /**
-     * Formatiert Minuten in Stunden und Minuten (z. B. 480 -> "8 Std. 00 Min.").
+     * Formatiert Minuten in Stunden und Minuten (z. B. 480 = "8 Std. 00 Min.").
      */
     fun formatMinutes(totalMinutes: Int): String {
         val hours = totalMinutes / 60
@@ -54,6 +54,26 @@ object DateTimeUtils {
             String.format(Locale.getDefault(), "%d Std. %02d Min.", hours, minutes)
         } else {
             String.format(Locale.getDefault(), "%d Min.", minutes)
+        }
+    }
+
+    /**
+     * Formatiert Differenzminuten in Plus- / Minusstunden (z. B. +150 = "+ 2 Std. 30 Min.", -480 = "- 8 Std. 00 Min.").
+     */
+    fun formatDifferenceMinutes(diffMinutes: Int): String {
+        val absMinutes = kotlin.math.abs(diffMinutes)
+        val hours = absMinutes / 60
+        val mins = absMinutes % 60
+        val formatted = if (hours > 0) {
+            String.format(Locale.getDefault(), "%d Std. %02d Min.", hours, mins)
+        } else {
+            String.format(Locale.getDefault(), "%d Min.", mins)
+        }
+
+        return when {
+            diffMinutes > 0 -> "+ $formatted"
+            diffMinutes < 0 -> "- $formatted"
+            else -> "0 Std. 00 Min."
         }
     }
 }

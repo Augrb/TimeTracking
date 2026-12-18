@@ -2,6 +2,7 @@ package com.augrb.timetracking.ui.viewmodel
 
 import android.content.Context
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
@@ -68,6 +69,28 @@ class TimeTrackerViewModel(
                 .putString("default_pause_start", pauseStart)
                 .putString("default_pause_end", pauseEnd)
         }
+    }
+
+    // Wöchentliche Soll-Arbeitszeit in Stunden (z. B. 40.00)
+    var weeklyTargetHoursInput by mutableStateOf(prefs.getString("weekly_target_hours", "40.00") ?: "40.00")
+        private set
+
+    val weeklyTargetHours: Double
+        get() = weeklyTargetHoursInput.replace(",", ".").toDoubleOrNull() ?: 40.0
+
+    fun updateWeeklyTargetHours(hoursInput: String) {
+        weeklyTargetHoursInput = hoursInput
+        prefs.edit { putString("weekly_target_hours", hoursInput) }
+    }
+
+    // Werktage pro Woche (0-7, Standard: 5)
+    var workDaysPerWeek by mutableIntStateOf(prefs.getInt("work_days_per_week", 5))
+        private set
+
+    fun updateWorkDaysPerWeek(days: Int) {
+        val validDays = days.coerceIn(0, 7)
+        workDaysPerWeek = validDays
+        prefs.edit { putInt("work_days_per_week", validDays) }
     }
     // Grenzen der aktuellen Woche (Montag bis Sonntag)
     private val startOfWeek: LocalDate
