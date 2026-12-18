@@ -1,13 +1,42 @@
 package com.augrb.timetracking.util
 
+import java.time.DayOfWeek
+import java.time.LocalDate
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
+import java.time.temporal.TemporalAdjusters
+import java.time.temporal.WeekFields
 import java.util.Locale
+
+data class CalendarWeekKey(
+    val year: Int,
+    val weekNumber: Int,
+    val startDate: LocalDate,
+    val endDate: LocalDate
+) : Comparable<CalendarWeekKey> {
+    override fun compareTo(other: CalendarWeekKey): Int {
+        val yearCompare = other.year.compareTo(this.year)
+        if (yearCompare != 0) return yearCompare
+        return other.weekNumber.compareTo(this.weekNumber)
+    }
+}
 
 object DateTimeUtils {
     val DATE_FORMATTER_GERMAN: DateTimeFormatter = DateTimeFormatter.ofPattern("dd.MM.yyyy", Locale.GERMAN)
     val DAY_DATE_FORMATTER_GERMAN: DateTimeFormatter = DateTimeFormatter.ofPattern("EEE, dd.MM.yyyy", Locale.GERMAN)
     val MONTH_YEAR_FORMATTER_GERMAN: DateTimeFormatter = DateTimeFormatter.ofPattern("MMMM yyyy", Locale.GERMAN)
+
+    /**
+     * Ermittelt den Kalenderwochen-Schlüssel für ein Datum.
+     */
+    fun getCalendarWeekKey(date: LocalDate): CalendarWeekKey {
+        val weekFields = WeekFields.of(Locale.GERMAN)
+        val weekNumber = date.get(weekFields.weekOfWeekBasedYear())
+        val weekYear = date.get(weekFields.weekBasedYear())
+        val startDate = date.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+        val endDate = date.with(TemporalAdjusters.nextOrSame(DayOfWeek.SUNDAY))
+        return CalendarWeekKey(weekYear, weekNumber, startDate, endDate)
+    }
 
     /**
      * Hilfsfunktion zum flexiblen Parsen von Uhrzeiten (z. B. "08:00", "8:00" oder "0800").

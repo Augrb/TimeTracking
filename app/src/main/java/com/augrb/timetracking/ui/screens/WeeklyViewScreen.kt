@@ -17,27 +17,11 @@ import androidx.compose.ui.unit.dp
 import com.augrb.timetracking.data.local.TimeEntry
 import com.augrb.timetracking.ui.components.EditEntryDialog
 import com.augrb.timetracking.ui.viewmodel.TimeTrackerViewModel
+import com.augrb.timetracking.util.CalendarWeekKey
 import com.augrb.timetracking.util.DateTimeUtils
-import java.time.DayOfWeek
-import java.time.LocalDate
 import java.time.format.DateTimeFormatter
-import java.time.temporal.TemporalAdjusters
-import java.time.temporal.WeekFields
 import java.util.Locale
 import kotlin.math.roundToInt
-
-data class CalendarWeekKey(
-    val year: Int,
-    val weekNumber: Int,
-    val startDate: LocalDate,
-    val endDate: LocalDate
-) : Comparable<CalendarWeekKey> {
-    override fun compareTo(other: CalendarWeekKey): Int {
-        val yearCompare = other.year.compareTo(this.year)
-        if (yearCompare != 0) return yearCompare
-        return other.weekNumber.compareTo(this.weekNumber)
-    }
-}
 
 @Composable
 fun WeeklyViewScreen(viewModel: TimeTrackerViewModel) {
@@ -48,8 +32,31 @@ fun WeeklyViewScreen(viewModel: TimeTrackerViewModel) {
     // Einträge nach Kalenderwoche gruppieren und absteigend sortieren
     val groupedByWeek = remember(uiState.recentEntries) {
         uiState.recentEntries
-            .groupBy { getCalendarWeekKey(it.date) }
+            .groupBy { DateTimeUtils.getCalendarWeekKey(it.date) }
             .toSortedMap()
+    }
+
+    val dailyTargetMinutes = remember(viewModel.weeklyTargetHours, viewModel.workDaysPerWeek) {
+        if (viewModel.workDaysPerWeek > 0) {
+            ((viewModel.weeklyTargetHours / viewModel.workDaysPerWeek) * 60).roundToInt()
+        } else {
+            0
+        }
+    }
+
+    val initialOvertimeMinutes = remember(viewModel.initialOvertimeHours) {
+        (viewModel.initialOvertimeHours * 60).roundToInt()
+    }
+
+    val totalCumulativeDiffMinutes = remember(groupedByWeek, viewModel.weeklyTargetHours, dailyTargetMinutes, initialOvertimeMinutes) {
+        val targetMinutes = (viewModel.weeklyTargetHours * 60).roundToInt()
+        val sumOfWeekDiffs = groupedByWeek.values.sumOf { entriesForWeek ->
+            val effectiveMinutes = entriesForWeek.sumOf { entry ->
+                if (entry.isSickDay || entry.isVacationDay) dailyTargetMinutes else entry.workMinutes
+            }
+            effectiveMinutes - targetMinutes
+        }
+        initialOvertimeMinutes + sumOfWeekDiffs
     }
 
     Column(
@@ -57,11 +64,56 @@ fun WeeklyViewScreen(viewModel: TimeTrackerViewModel) {
             .fillMaxSize()
             .padding(16.dp)
     ) {
-        Text(
-            text = "Wochenübersicht",
-            style = MaterialTheme.typography.headlineMedium,
-            modifier = Modifier.padding(bottom = 16.dp)
-        )
+        // Header mit Titel und Stand-Box (Stundenkonto)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 16.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "Wochenübersicht",
+                style = MaterialTheme.typography.headlineMedium
+            )
+
+            if (groupedByWeek.isNotEmpty() || viewModel.initialOvertimeHours != 0.0) {
+                val cumulativeFormatted = remember(totalCumulativeDiffMinutes) {
+                    DateTimeUtils.formatDifferenceMinutes(totalCumulativeDiffMinutes)
+                }
+
+                Surface(
+                    shape = MaterialTheme.shapes.medium,
+                    color = when {
+                        totalCumulativeDiffMinutes > 0 -> MaterialTheme.colorScheme.primaryContainer
+                        totalCumulativeDiffMinutes < 0 -> MaterialTheme.colorScheme.errorContainer
+                        else -> MaterialTheme.colorScheme.surfaceVariant
+                    },
+                    tonalElevation = 2.dp
+                ) {
+                    Column(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                        horizontalAlignment = Alignment.End
+                    ) {
+                        Text(
+                            text = "Stundenkonto",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            text = cumulativeFormatted,
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = when {
+                                totalCumulativeDiffMinutes > 0 -> MaterialTheme.colorScheme.primary
+                                totalCumulativeDiffMinutes < 0 -> MaterialTheme.colorScheme.error
+                                else -> MaterialTheme.colorScheme.onSurfaceVariant
+                            }
+                        )
+                    }
+                }
+            }
+        }
 
         if (groupedByWeek.isEmpty()) {
             Box(
@@ -322,13 +374,4 @@ private fun MinimalEntryRow(
             }
         }
     }
-}
-
-private fun getCalendarWeekKey(date: LocalDate): CalendarWeekKey {
-    val weekFields = WeekFields.of(Locale.GERMAN)
-    val weekNumber = date.get(weekFields.weekOfWeekBasedYear())
-    val weekYear = date.get(weekFields.weekBasedYear())
-    val startDate = date.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
-    val endDate = date.with(TemporalAdjusters.nextOrSame(DayOfWeek.SUNDAY))
-    return CalendarWeekKey(weekYear, weekNumber, startDate, endDate)
 }

@@ -92,6 +92,18 @@ class TimeTrackerViewModel(
         workDaysPerWeek = validDays
         prefs.edit { putInt("work_days_per_week", validDays) }
     }
+
+    // Vorhergehender Plus-/Minusstundenstand in Stunden (z. B. 15.50 oder -8.00)
+    var initialOvertimeHoursInput by mutableStateOf(prefs.getString("initial_overtime_hours", "0.00") ?: "0.00")
+        private set
+
+    val initialOvertimeHours: Double
+        get() = initialOvertimeHoursInput.replace(",", ".").toDoubleOrNull() ?: 0.0
+
+    fun updateInitialOvertimeHours(hoursInput: String) {
+        initialOvertimeHoursInput = hoursInput
+        prefs.edit { putString("initial_overtime_hours", hoursInput) }
+    }
     // Grenzen der aktuellen Woche (Montag bis Sonntag)
     private val startOfWeek: LocalDate
         get() = LocalDate.now().with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))

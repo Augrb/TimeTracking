@@ -7,6 +7,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.augrb.timetracking.data.local.TimeEntry
 import com.augrb.timetracking.ui.components.EditEntryDialog
@@ -24,24 +25,92 @@ fun OverviewScreen(viewModel: TimeTrackerViewModel) {
     val uiState by viewModel.uiState.collectAsState()
     var selectedEntryForEdit by remember { mutableStateOf<TimeEntry?>(null) }
 
+    // Gesamte kumulierte Differenz berechnen (Startguthaben + alle Wochenbilanzen)
+    val dailyTargetMinutes = remember(viewModel.weeklyTargetHours, viewModel.workDaysPerWeek) {
+        if (viewModel.workDaysPerWeek > 0) {
+            ((viewModel.weeklyTargetHours / viewModel.workDaysPerWeek) * 60).roundToInt()
+        } else {
+            0
+        }
+    }
+
+    val groupedByWeek = remember(uiState.recentEntries) {
+        uiState.recentEntries.groupBy { DateTimeUtils.getCalendarWeekKey(it.date) }
+    }
+
+    val initialOvertimeMinutes = remember(viewModel.initialOvertimeHours) {
+        (viewModel.initialOvertimeHours * 60).roundToInt()
+    }
+
+    val totalCumulativeDiffMinutes = remember(groupedByWeek, viewModel.weeklyTargetHours, dailyTargetMinutes, initialOvertimeMinutes) {
+        val targetMinutes = (viewModel.weeklyTargetHours * 60).roundToInt()
+        val sumOfWeekDiffs = groupedByWeek.values.sumOf { entriesForWeek ->
+            val effectiveMinutes = entriesForWeek.sumOf { entry ->
+                if (entry.isSickDay || entry.isVacationDay) dailyTargetMinutes else entry.workMinutes
+            }
+            effectiveMinutes - targetMinutes
+        }
+        initialOvertimeMinutes + sumOfWeekDiffs
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
             .padding(16.dp)
     ) {
-        Text(
-            text = "Übersicht",
-            style = MaterialTheme.typography.headlineMedium,
-            modifier = Modifier.padding(bottom = 16.dp)
-        )
+        // Header mit Titel und Stand-Box (Stundenkonto)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 16.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "Übersicht",
+                style = MaterialTheme.typography.headlineMedium
+            )
+
+            if (groupedByWeek.isNotEmpty() || viewModel.initialOvertimeHours != 0.0) {
+                val cumulativeFormatted = remember(totalCumulativeDiffMinutes) {
+                    DateTimeUtils.formatDifferenceMinutes(totalCumulativeDiffMinutes)
+                }
+
+                Surface(
+                    shape = MaterialTheme.shapes.medium,
+                    color = when {
+                        totalCumulativeDiffMinutes > 0 -> MaterialTheme.colorScheme.primaryContainer
+                        totalCumulativeDiffMinutes < 0 -> MaterialTheme.colorScheme.errorContainer
+                        else -> MaterialTheme.colorScheme.surfaceVariant
+                    },
+                    tonalElevation = 2.dp
+                ) {
+                    Column(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                        horizontalAlignment = Alignment.End
+                    ) {
+                        Text(
+                            text = "Stundenkonto",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            text = cumulativeFormatted,
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = when {
+                                totalCumulativeDiffMinutes > 0 -> MaterialTheme.colorScheme.primary
+                                totalCumulativeDiffMinutes < 0 -> MaterialTheme.colorScheme.error
+                                else -> MaterialTheme.colorScheme.onSurfaceVariant
+                            }
+                        )
+                    }
+                }
+            }
+        }
 
         // Dashboard Cards (Woche & Monat)
         val formattedTarget = String.format(java.util.Locale.GERMAN, "%.2f Std.", viewModel.weeklyTargetHours)
-        val dailyTargetMinutes = if (viewModel.workDaysPerWeek > 0) {
-            ((viewModel.weeklyTargetHours / viewModel.workDaysPerWeek) * 60).roundToInt()
-        } else {
-            0
-        }
 
         val startOfWeek = remember { LocalDate.now().with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)) }
         val endOfWeek = remember { LocalDate.now().with(TemporalAdjusters.nextOrSame(DayOfWeek.SUNDAY)) }

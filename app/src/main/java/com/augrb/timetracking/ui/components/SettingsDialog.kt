@@ -34,13 +34,14 @@ fun SettingsDialog(
     val uiState by viewModel.uiState.collectAsState()
     var exportStatusMessage by remember { mutableStateOf<String?>(null) }
 
-    // Standard-Zeiten, Soll-Arbeitszeit & Werktage lokale States
+    // Standard-Zeiten, Soll-Arbeitszeit, Werktage & Startguthaben lokale States
     var defaultStartInput by remember { mutableStateOf(viewModel.defaultStartTime) }
     var defaultEndInput by remember { mutableStateOf(viewModel.defaultEndTime) }
     var defaultPauseStartInput by remember { mutableStateOf(viewModel.defaultPauseStart) }
     var defaultPauseEndInput by remember { mutableStateOf(viewModel.defaultPauseEnd) }
     var weeklyTargetInput by remember { mutableStateOf(viewModel.weeklyTargetHoursInput) }
     var workDaysInput by remember { mutableStateOf(viewModel.workDaysPerWeek.toString()) }
+    var initialOvertimeInput by remember { mutableStateOf(viewModel.initialOvertimeHoursInput) }
     var activeDefaultPickerField by remember { mutableStateOf<TimeField?>(null) }
 
     val exportLauncher = rememberLauncherForActivityResult(
@@ -208,15 +209,15 @@ fun SettingsDialog(
 
                 HorizontalDivider()
 
-                // Sektion 3: Soll-Arbeitszeit & Werktage
+                // Sektion 3: Soll-Arbeitszeit, Werktage & Überstundenkonto
                 Text(
-                    text = "Soll-Arbeitszeit & Werktage",
+                    text = "Soll-Arbeitszeit, Werktage & Startguthaben",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold
                 )
 
                 Text(
-                    text = "Legen Sie fest, wie viele Stunden und Werktage (0-7) Sie pro Woche zu arbeiten haben.",
+                    text = "Legen Sie Soll-Stunden, Werktage (0-7) und einen bestehenden Überstunden-Startwert (z. B. 15.50 oder -8.00) fest.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -259,6 +260,20 @@ fun SettingsDialog(
                         modifier = Modifier.weight(1f)
                     )
                 }
+
+                OutlinedTextField(
+                    value = initialOvertimeInput,
+                    onValueChange = { newInput ->
+                        if (newInput.matches(Regex("""^[+-]?\d*([.,]\d{0,2})?$"""))) {
+                            initialOvertimeInput = newInput
+                            viewModel.updateInitialOvertimeHours(newInput)
+                        }
+                    },
+                    label = { Text("Startguthaben Überstunden (Std.)") },
+                    placeholder = { Text("z.B. 15.50 oder -8.00") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    modifier = Modifier.fillMaxWidth()
+                )
 
                 HorizontalDivider()
 
